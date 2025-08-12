@@ -1,0 +1,50 @@
+version: "3.9"
+name: forensic-stack
+services:
+  clickhouse:
+    build:
+      context: ../clickhouse
+      dockerfile: Dockerfile
+    container_name: forensic-clickhouse
+    env_file:
+      - ../../.env
+    restart: unless-stopped
+    ulimits:
+      nofile: 262144
+    ports:
+      - "${CH_HTTP_PORT:-8123}:8123"
+      - "${CH_NATIVE_PORT:-9000}:9000"
+    environment:
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+      # Make UDF paths available to config, if bundle expects them
+      - UDF_BUNDLE_URL=${UDF_BUNDLE_URL}
+      - UDF_DIR=/opt/evm_udfs
+    volumes:
+      - chdata:/var/lib/clickhouse
+      - chlogs:/var/log/clickhouse-server
+    networks:
+      - forensic-net
+
+  agx:
+    image: ghcr.io/agnosticeng/agx:latest
+    container_name: forensic-agx
+    depends_on:
+      - clickhouse
+    env_file:
+      - ../../.env
+    environment:
+      # Point AGX at the ClickHouse HTTP endpoint
+      - AGX_CLICKHOUSE_URL=http://clickhouse:${CH_HTTP_PORT:-8123}
+      # Optional: AGX will also work with native protocol; HTTP is simplest
+    ports:
+      - "${AGX_PORT:-3030}:3030"
+    networks:
+      - forensic-net
+
+volumes:
+  chdata: {}
+  chlogs: {}
+
+networks:
+  forensic-net:
+    name: forensic-net

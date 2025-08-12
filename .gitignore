@@ -1,0 +1,24 @@
+# mac / editor
+.DS_Store
+.idea/
+.vscode/
+
+# python
+__pycache__/
+*.pyc
+
+# node
+node_modules/
+
+# docker local data
+/docker/clickhouse/data/
+
+# terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+
+# outputs
+out/
+.env

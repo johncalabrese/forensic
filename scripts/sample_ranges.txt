@@ -1,0 +1,3 @@
+# sample block windows for manual runs or staging
+20000000,20002500
+20002501,20005000

@@ -1,0 +1,55 @@
+name: Forensic: Cryo → S3
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Start block"
+        required: true
+      end:
+        description: "End block"
+        required: true
+  # optional nightly: uncomment if desired
+  # schedule:
+  #   - cron: "0 3 * * *"
+
+jobs:
+  pull-and-upload:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+      S3_PREFIX: ${{ vars.S3_PREFIX || 'parquet/ethereum/mainnet' }}
+      CRYO_RPS: "${{ vars.CRYO_RPS || '5' }}"
+      CRYO_CONCURRENCY: "${{ vars.CRYO_CONCURRENCY || '4' }}"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Build cryo-runner image
+        run: docker build -t forensic-cryo ./docker/cryo-runner
+
+      - name: Run Cryo
+        env:
+          RPC_URL: ${{ secrets.RPC_URL }}
+          START_BLOCK: ${{ github.event.inputs.start }}
+          END_BLOCK:   ${{ github.event.inputs.end }}
+        run: |
+          mkdir -p out
+          docker run --rm \
+            -e RPC_URL -e START_BLOCK -e END_BLOCK \
+            -e CRYO_RPS -e CRYO_CONCURRENCY \
+            -v "$PWD/out:/tmp/cryo_out" \
+            forensic-cryo
+
+      - name: Upload Parquet to S3
+        run: |
+          aws s3 sync ./out/ "s3://${S3_BUCKET}/${S3_PREFIX}/" \
+            --exclude "*" \
+            --include "blocks/*" --include "transactions/*" --include "logs/*"

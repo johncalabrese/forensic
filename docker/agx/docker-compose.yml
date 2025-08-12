@@ -1,0 +1,40 @@
+version: "3.9"
+name: forensic-agx
+services:
+  agx:
+    image: ghcr.io/agnosticeng/agx:latest
+    container_name: forensic-agx
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      CLICKHOUSE_URL: ${CLICKHOUSE_URL-http://clickhouse:8123}
+      CH_HOST: ${CH_HOST-clickhouse}
+      CH_PORT: ${CH_PORT-8123}
+      CH_USER: ${CH_USER-default}
+      CH_PASSWORD: ${CH_PASSWORD-}
+      CH_DATABASE: ${CH_DATABASE-ethereum}
+    depends_on:
+      - clickhouse
+    networks:
+      - forensic-net
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    container_name: forensic-clickhouse
+    restart: unless-stopped
+    ulimits:
+      nofile: 262144
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    volumes:
+      - ../clickhouse/data:/var/lib/clickhouse
+    networks:
+      - forensic-net
+
+networks:
+  forensic-net:
+    name: forensic-net

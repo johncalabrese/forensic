@@ -1,0 +1,12 @@
+version: "3.9"
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    container_name: forensic-clickhouse
+    ulimits:
+      nofile: 262144
+    ports: ["8123:8123", "9000:9000"]
+    environment:
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    volumes:
+      - ./data:/var/lib/clickhouse
